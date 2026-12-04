@@ -19,19 +19,47 @@ body {
 }
 
 main {
-    margin: 0% 2% 0% 5%;
+    margin: 2rem 2% 0% 5%;
     font-size: 1.2em;
 }
 
-.hero {
-    margin-bottom: 1rem;
+.hero-row {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    margin-bottom: 1.5rem;
+}
+
+.hero-row .hero {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.hero-photo {
+    flex: 0 0 auto;
+    width: clamp(130px, 18vw, 220px);
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 12px;
+    display: block;
+}
+
+.side-image {
+    display: block;
+    width: 100%;
+    max-width: 320px;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 12px;
+    margin: 0 auto 1.5rem;
 }
 
 .layout {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: 6rem;
-    align-items: start;
+    align-items: stretch;
 }
 
 header {
@@ -327,12 +355,24 @@ footer a {
 
     main {
         font-size: 18px;
-        margin: 0 5%;
+        margin: 1rem 5% 0;
     }
 
     .layout {
         grid-template-columns: 1fr;
         gap: 0;
+    }
+
+    .hero-row {
+        gap: 1rem;
+    }
+
+    .hero-photo {
+        width: clamp(96px, 26vw, 140px);
+    }
+
+    .side-image {
+        max-width: none;
     }
 
     #spotifyPlayer {
