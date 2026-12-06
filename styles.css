@@ -25,15 +25,28 @@ main {
 
 .hero-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 2rem;
+    gap: 1.25rem 2rem;
     margin-bottom: 1.5rem;
 }
 
 .hero-row .hero {
-    flex: 1 1 auto;
+    flex: 1 1 20.5rem;
     min-width: 0;
     margin-bottom: 0;
+    text-align: left;
+}
+
+.hero h1 {
+    margin: 0 0 0.35rem;
+    padding-bottom: 0;
+    font-size: clamp(1.5rem, 8.5vw, 2em);
+    overflow-wrap: break-word;
+}
+
+.hero p {
+    margin: 0;
 }
 
 .hero-photo {
@@ -49,7 +62,7 @@ main {
     display: block;
     width: 100%;
     max-width: 320px;
-    
+    height: auto;
     object-fit: cover;
     border-radius: 12px;
     margin: 0 auto 8rem;
@@ -58,7 +71,7 @@ main {
 .layout {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: 6rem;
+    gap: clamp(2rem, 5vw, 6rem);
     align-items: stretch;
 }
 
@@ -302,7 +315,7 @@ footer a {
 }
 
 .layout-side .projects-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .layout-side .project-link {
@@ -355,16 +368,20 @@ footer a {
 
     main {
         font-size: 18px;
-        margin: 0 5%;
+        margin: 1.5rem 5% 0;
     }
 
     .layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 0;
     }
 
     .hero-row {
         gap: 1rem;
+    }
+
+    .hero-row .hero {
+        flex-basis: 20rem;
     }
 
     .hero-photo {
@@ -373,7 +390,8 @@ footer a {
 
     .side-image {
         object-fit: contain;
-        max-width: none;
+        max-width: min(100%, 360px);
+        margin: 1.5rem auto 2.5rem;
     }
 
     #spotifyPlayer {
@@ -387,7 +405,7 @@ footer a {
     }
 
     ul.contact-list {
-        padding: 0;
+        padding: 0.4rem 0;
         flex-wrap: wrap;
         justify-content: center;
     }
