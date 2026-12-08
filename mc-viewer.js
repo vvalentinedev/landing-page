@@ -10,7 +10,14 @@ import * as THREE from "three";
 import * as skinview3d from "skinview3d";
 
 const SKIN_URL = "./assets/minecraft/skin.png";
-const ARMOR_DIR = "./assets/minecraft/armor";
+const ARMOR_DIR = "./assets/minecraft";
+// Armor worn on page load; null for none. Textures: ARMOR_DIR/<material>_layer_{1,2}.png
+// e.g. { material: "netherite", helmet: true, chestplate: true, leggings: true, boots: true }
+const DEFAULT_ARMOR = null;
+// Starting view: diagonal, model facing the viewer's left (radians around the vertical axis).
+const MODEL_YAW = -Math.PI / 4;
+// Clicking the model steps through these, looping back to the start.
+const ANIMATION_CYCLE = ["walk", "run", "fly", "idle", "swim"];
 const FALLBACK_IMG = "./assets/pikachu-wip.webp";
 
 const container = document.getElementById("mcViewer");
@@ -19,7 +26,7 @@ const container = document.getElementById("mcViewer");
 
 const ANIMATIONS = {
     idle: () => new skinview3d.IdleAnimation(),
-    walk: () => new skinview3d.WalkingAnimation(),
+    walk: () => Object.assign(new skinview3d.WalkingAnimation(), { headBobbing: false }),
     run: () => new skinview3d.RunningAnimation(),
     fly: () => new skinview3d.FlyingAnimation(),
     wave: () => new skinview3d.WaveAnimation("right"),
@@ -196,6 +203,43 @@ function setSkin(url, options) {
     return viewer.loadSkin(url, options);
 }
 
+let cycleIndex = 0;
+
+function nextAnimation() {
+    cycleIndex = (cycleIndex + 1) % ANIMATION_CYCLE.length;
+    setAnimation(ANIMATION_CYCLE[cycleIndex]);
+}
+
+// A click on the model (not the empty canvas around it) advances the animation cycle.
+// Drags still rotate the view: a press that moves more than a few pixels is not a click.
+function setupClickToCycle(canvas) {
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const hitsModel = event => {
+        const rect = canvas.getBoundingClientRect();
+        pointer.set(
+            ((event.clientX - rect.left) / rect.width) * 2 - 1,
+            -((event.clientY - rect.top) / rect.height) * 2 + 1,
+        );
+        raycaster.setFromCamera(pointer, viewer.camera);
+        return raycaster.intersectObject(viewer.playerObject.skin, true).length > 0;
+    };
+
+    let down = null;
+    canvas.addEventListener("pointerdown", e => {
+        down = { x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener("pointerup", e => {
+        const moved = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5;
+        down = null;
+        if (!moved && hitsModel(e)) nextAnimation();
+    });
+    canvas.addEventListener("pointermove", e => {
+        if (e.buttons) return;
+        canvas.classList.toggle("over-model", hitsModel(e));
+    });
+}
+
 try {
     const canvas = container.querySelector("canvas");
     viewer = new skinview3d.SkinViewer({
@@ -204,17 +248,18 @@ try {
         height: container.clientHeight || 400,
         zoom: 0.8,
         enableControls: true,
-        animation: new skinview3d.IdleAnimation(),
     });
+    setAnimation(ANIMATION_CYCLE[cycleIndex]);
     viewer.background = null; // transparent
-    viewer.autoRotate = true;
-    viewer.autoRotateSpeed = 0.6;
+    viewer.playerWrapper.rotation.y = MODEL_YAW;
     viewer.controls.enableZoom = false; // don't hijack page scroll
     viewer.controls.enablePan = false;
 
     await viewer.loadSkin(SKIN_URL).catch(err => {
         throw new Error(`Skin not found at ${SKIN_URL}`, { cause: err });
     });
+    if (DEFAULT_ARMOR) setArmor(DEFAULT_ARMOR); // not awaited: a missing armor texture only logs a warning
+    setupClickToCycle(canvas);
 
     new ResizeObserver(([entry]) => {
         const { width, height } = entry.contentRect;

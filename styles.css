@@ -65,7 +65,7 @@ main {
     height: auto;
     object-fit: cover;
     border-radius: 12px;
-    margin: 0 auto 8rem;
+    margin: 0 auto 4rem;
 }
 
 .side-viewer {
@@ -77,6 +77,10 @@ main {
     width: 100%;
     height: 100%;
     cursor: grab;
+}
+
+.side-viewer canvas.over-model {
+    cursor: pointer;
 }
 
 .side-viewer canvas:active {
