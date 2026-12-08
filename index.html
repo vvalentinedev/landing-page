@@ -74,7 +74,19 @@
                 </article>
             </div>
             <div class="layout-side">
-                <img class="side-image" src="./assets/pikachu-wip.webp" alt="WIP" loading="lazy" decoding="async">
+                <div class="side-image side-viewer" id="mcViewer">
+                    <canvas aria-label="3D Minecraft character"></canvas>
+                </div>
+                <script type="importmap">
+                {
+                    "imports": {
+                        "three": "https://cdn.jsdelivr.net/npm/three@0.156.1/build/three.module.js",
+                        "three/": "https://cdn.jsdelivr.net/npm/three@0.156.1/",
+                        "skinview3d": "https://esm.sh/skinview3d@3.4.2?external=three"
+                    }
+                }
+                </script>
+                <script type="module" src="mc-viewer.js"></script>
                 <article>
                     <h1>A song for you</h1>
                     <div id="spotifyPlayer"></div>
