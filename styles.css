@@ -69,13 +69,20 @@ main {
 }
 
 .side-viewer {
+    position: relative;
     aspect-ratio: 3 / 4;
 }
 
+/* The canvas is taken out of the flow so it can never size its container: the container's
+   size comes only from width + aspect-ratio. Otherwise ResizeObserver -> setSize -> canvas
+   grows -> container grows -> ... can loop forever (seen in Zen with fractional pixel ratios).
+   !important beats the inline px width/height that three.js writes on every setSize. */
 .side-viewer canvas {
+    position: absolute;
+    inset: 0;
     display: block;
-    width: 100%;
-    height: 100%;
+    width: 100% !important;
+    height: 100% !important;
     cursor: grab;
 }
 
