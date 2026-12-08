@@ -251,6 +251,7 @@ try {
     });
     setAnimation(ANIMATION_CYCLE[cycleIndex]);
     viewer.background = null; // transparent
+    viewer.playerWrapper.rotation.x = 0.25;
     viewer.playerWrapper.rotation.y = MODEL_YAW;
     viewer.controls.enableZoom = false; // don't hijack page scroll
     viewer.controls.enablePan = false;
