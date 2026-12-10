@@ -80,13 +80,35 @@
                 <script type="importmap">
                 {
                     "imports": {
-                        "three": "https://cdn.jsdelivr.net/npm/three@0.156.1/build/three.module.js",
+                        "three": "https://cdn.jsdelivr.net/npm/three@0.156.1/build/three.module.min.js",
                         "three/": "https://cdn.jsdelivr.net/npm/three@0.156.1/",
-                        "skinview3d": "https://esm.sh/skinview3d@3.4.2?external=three"
+                        "skinview3d": "https://esm.sh/skinview3d@3.4.2?bundle&external=three"
                     }
                 }
                 </script>
-                <script type="module" src="mc-viewer.js"></script>
+                <script type="module">
+                    // Load the 3D viewer (~700 KB of JS from two CDNs) only after the rest of the page
+                    // has loaded, and only once it is near the viewport, so it never competes with the
+                    // page's own content or delays DOMContentLoaded / load.
+                    const el = document.getElementById("mcViewer");
+                    const start = () => import("./mc-viewer.js").catch(err => {
+                        // A static import failing (e.g. CDN down) never reaches mc-viewer.js's own fallback.
+                        console.warn("[mc-viewer] Could not load the 3D viewer:", err);
+                        el.replaceWith(Object.assign(document.createElement("img"), {
+                            className: "side-image", src: "./assets/pikachu-wip.webp", alt: "WIP",
+                        }));
+                    });
+                    const whenVisible = () => {
+                        const io = new IntersectionObserver(([entry]) => {
+                            if (!entry.isIntersecting) return;
+                            io.disconnect();
+                            start();
+                        }, { rootMargin: "200px" });
+                        io.observe(el);
+                    };
+                    if (document.readyState === "complete") whenVisible();
+                    else addEventListener("load", whenVisible, { once: true });
+                </script>
                 <article>
                     <h1>A song for you</h1>
                     <div id="spotifyPlayer"></div>
