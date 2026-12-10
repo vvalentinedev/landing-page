@@ -6,6 +6,7 @@
 //   mcViewer.setArmor({ material: "diamond", helmet: true, chestplate: true, leggings: true, boots: true })
 //   mcViewer.setArmor(null)
 //   mcViewer.setSkin("./assets/minecraft/other-skin.png")
+//   mcViewer.die()   // easter egg, also triggered by clicking the model 10 times within 5 s
 import * as THREE from "three";
 import * as skinview3d from "skinview3d";
 
@@ -19,6 +20,9 @@ const MODEL_YAW = -Math.PI / 4;
 // Clicking the model steps through these, looping back to the start.
 const ANIMATION_CYCLE = ["walk", "run", "fly", "idle", "swim"];
 const FALLBACK_IMG = "./assets/pikachu-wip.webp";
+// Easter egg: this many clicks on the model within the window kills the player.
+const DEATH_CLICKS = 10;
+const DEATH_WINDOW_MS = 5000;
 
 const container = document.getElementById("mcViewer");
 
@@ -34,6 +38,102 @@ const ANIMATIONS = {
     swim: () => new skinview3d.SwimAnimation(),
     hit: () => new skinview3d.HitAnimation(),
 };
+
+// Death easter egg
+//
+// Mirrors vanilla Minecraft: the body tips 90° onto its side, easing out like
+// sqrt(ticks / 20 * 1.6), so it lands after 0.625 s. It is tinted red the whole time,
+// then at 1 s it vanishes in a puff of smoke. Times are in seconds.
+const FALL_RATE = 1.6;
+const POOF_AT = 1;
+const RESPAWN_AT = 3;
+const PUFF_COUNT = 20;
+
+// The red "hurt" overlay: in-game it is a 30% mix toward red.
+function setHurtTint(player, on) {
+    player.traverse(obj => {
+        const mats = obj.material ? [].concat(obj.material) : [];
+        for (const m of mats) {
+            if (!m.color || !m.emissive) continue;
+            m.color.setScalar(on ? 0.7 : 1);
+            m.emissive.setRGB(on ? 0.3 : 0, 0, 0);
+        }
+    });
+}
+
+const puffMaterial = () => new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
+
+function spawnPuffs(parent) {
+    const puffs = [];
+    for (let i = 0; i < PUFF_COUNT; i++) {
+        const sprite = new THREE.Sprite(puffMaterial());
+        // Spread over the body lying on its side (see DeathAnimation for its final pose).
+        sprite.position.set((Math.random() - 0.5) * 32, -16 + Math.random() * 16, (Math.random() - 0.5) * 8);
+        sprite.material.color.setScalar(0.7 + Math.random() * 0.3);
+        const size = 2 + Math.random() * 2.5;
+        sprite.scale.setScalar(size);
+        parent.add(sprite);
+        puffs.push({
+            sprite,
+            size,
+            life: 0.5 + Math.random() * 0.6,
+            velocity: new THREE.Vector3((Math.random() - 0.5) * 6, 4 + Math.random() * 6, (Math.random() - 0.5) * 6),
+        });
+    }
+    return puffs;
+}
+
+function updatePuffs(puffs, age, delta) {
+    for (const p of puffs) {
+        const k = Math.min(1, age / p.life);
+        p.sprite.visible = k < 1;
+        p.sprite.position.addScaledVector(p.velocity, delta);
+        p.sprite.scale.setScalar(p.size * (1 - 0.6 * k));
+        p.sprite.material.opacity = 1 - k;
+    }
+}
+
+function removePuffs(puffs) {
+    for (const p of puffs) {
+        p.sprite.removeFromParent();
+        p.sprite.material.dispose();
+    }
+}
+
+class DeathAnimation extends skinview3d.PlayerAnimation {
+    constructor(onDone) {
+        super();
+        this.onDone = onDone;
+        this.puffs = null;
+        this.done = false;
+    }
+
+    animate(player, delta) {
+        if (this.done) return;
+        const t = this.progress + delta;
+        const angle = Math.min(1, Math.sqrt(t * FALL_RATE)) * (Math.PI / 2);
+        // Rotate about the body's center and sink it, so it ends up lying on the
+        // floor (y = -16) and stays centered in the canvas instead of falling off one side.
+        player.rotation.z = angle;
+        player.position.y = -8 * (1 - Math.cos(angle));
+
+        if (t >= POOF_AT) {
+            if (!this.puffs) {
+                player.visible = false;
+                setHurtTint(player, false);
+                this.puffs = spawnPuffs(player.parent);
+            }
+            updatePuffs(this.puffs, t - POOF_AT, delta);
+        }
+        if (t >= RESPAWN_AT) {
+            this.done = true;
+            if (this.puffs) removePuffs(this.puffs);
+            player.visible = true;
+            // Swap the animation outside the viewer's render loop.
+            queueMicrotask(this.onDone);
+        }
+    }
+}
 
 // Armor
 //
@@ -210,6 +310,38 @@ function nextAnimation() {
     setAnimation(ANIMATION_CYCLE[cycleIndex]);
 }
 
+let dying = false;
+
+function die() {
+    if (dying) return;
+    dying = true;
+    const player = viewer.playerObject;
+    viewer.animation = new DeathAnimation(() => {
+        // Respawn in the default state.
+        dying = false;
+        player.visible = true;
+        setHurtTint(player, false);
+        cycleIndex = 0;
+        setAnimation(ANIMATION_CYCLE[cycleIndex]);
+    });
+    setHurtTint(player, true);
+}
+
+let clickTimes = [];
+
+function onModelClick() {
+    if (dying) return;
+    const now = performance.now();
+    clickTimes = clickTimes.filter(time => now - time < DEATH_WINDOW_MS);
+    clickTimes.push(now);
+    if (clickTimes.length >= DEATH_CLICKS) {
+        clickTimes = [];
+        die();
+    } else {
+        nextAnimation();
+    }
+}
+
 // A click on the model (not the empty canvas around it) advances the animation cycle.
 // Drags still rotate the view: a press that moves more than a few pixels is not a click.
 function setupClickToCycle(canvas) {
@@ -232,11 +364,11 @@ function setupClickToCycle(canvas) {
     canvas.addEventListener("pointerup", e => {
         const moved = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5;
         down = null;
-        if (!moved && hitsModel(e)) nextAnimation();
+        if (!moved && hitsModel(e)) onModelClick();
     });
     canvas.addEventListener("pointermove", e => {
         if (e.buttons) return;
-        canvas.classList.toggle("over-model", hitsModel(e));
+        canvas.classList.toggle("over-model", !dying && hitsModel(e));
     });
 }
 
@@ -283,6 +415,7 @@ const api = {
     setAnimation: (...a) => viewer && setAnimation(...a),
     setArmor: (...a) => viewer && setArmor(...a),
     setSkin: (...a) => viewer && setSkin(...a),
+    die: () => viewer && die(),
     animations: Object.keys(ANIMATIONS),
 };
 window.mcViewer = api;
