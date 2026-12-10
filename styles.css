@@ -56,6 +56,17 @@ main {
     object-fit: cover;
     border-radius: 12px;
     display: block;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+}
+
+.hero-photo:hover,
+.hero-photo:focus-visible {
+    transform: scale(1.05);
+}
+
+.hero-photo:active {
+    transform: scale(0.97);
 }
 
 .side-image {
@@ -377,7 +388,8 @@ footer a {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .projectCard {
+    .projectCard,
+    .hero-photo {
         transition: none;
     }
 
